@@ -1,10 +1,7 @@
-from openai import OpenAI
+from ollama import chat
 import sympy as sp
 from pydantic import BaseModel
 from typing import Literal
-from sk import my_sk
-
-client = OpenAI(api_key=my_sk)
 
 class MathRequest(BaseModel):
     operation: Literal[
@@ -18,17 +15,21 @@ def solve():
     eq = input("What's your equation?: ")
     prompt = input("What do you want to solve? ")
 
-    chat_completion = client.chat.completions.parse(
-        model="gpt-6.2-sol",
-        messages=[
-            {
-                "role": "user",
-                "content": f"What operation must happen for {eq} to undergo {prompt}, result must be any of Simplify, Factor, Expand, Differentiate, Integrate"
-            }
-        ],
-    response_format=MathRequest, max_tokens=5)
+    response = chat(
+    model="qwen2.5:3b",
+    messages=[
+        {
+            "role": "user",
+            "content": f"Identify the mathematical operation for {eq} based on {prompt}"
+        }
+    ],
+    format=MathRequest.model_json_schema(),
+    options={"temperature": 0}
+)
 
-    request = chat_completion.choices[0].message.parsed
+    request = MathRequest.model_validate_json(response.message.content)
+
+
     x = sp.symbols("x")
     expression = sp.sympify(eq)
 
@@ -39,16 +40,16 @@ def solve():
         return sp.simplify(expression)
     
     elif request.operation == "Factor":
-            return sp.factor(expression)
+        return sp.factor(expression)
     
     elif request.operation == "Expand":
-            return sp.expand(expression)
+        return sp.expand(expression)
     
     elif request.operation == "Differentiate":
-            return sp.diff(expression, x)
+        return sp.diff(expression, x)
     
     elif request.operation == "Integrate":
-            return sp.integrate(expression, x)
+        return sp.integrate(expression, x)
 
     else:
         raise ValueError("Unsupported Operation")
